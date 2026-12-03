@@ -127,15 +127,15 @@ Future<Result<String>> askMathAi(
   if (apiKey.isEmpty) {
     return const FailureResult(
       ValidationFailure(
-        'Chưa có Gemini API key. Vào Cài đặt → dán API key rồi bấm Lưu.',
+        'Chưa có Groq API key. Vào Cài đặt → dán API key rồi bấm Lưu.',
       ),
     );
   }
   if (!AppSettingsStore.looksLikeGeminiApiKey(apiKey)) {
     return const FailureResult(
       ValidationFailure(
-        'API key đang lưu không hợp lệ (Gemini key thường bắt đầu bằng AIza… hoặc AQ.…). '
-        'Vào Cài đặt → lấy key mới từ Google AI Studio → Lưu lại.',
+        'API key đang lưu không hợp lệ (Groq key bắt đầu bằng gsk_). '
+        'Vào Cài đặt → dán key từ console.groq.com → Lưu lại.',
       ),
     );
   }

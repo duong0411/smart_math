@@ -52,8 +52,8 @@ class _MathSettingsPageState extends ConsumerState<MathSettingsPage> {
     final normalized = AppSettingsStore.sanitizeSecret(raw);
     if (!AppSettingsStore.looksLikeGeminiApiKey(normalized)) {
       AppToast.error(
-        'Key không hợp lệ. Hãy lấy key từ Google AI Studio '
-        '(bắt đầu bằng AIza… hoặc AQ.…).',
+        'Key không hợp lệ. Hãy lấy key từ console.groq.com '
+        '(bắt đầu bằng gsk_).',
       );
       return;
     }
@@ -64,12 +64,7 @@ class _MathSettingsPageState extends ConsumerState<MathSettingsPage> {
       AppToast.error('Lưu API key thất bại. Thử dán lại key rồi Lưu.');
     } else {
       _keyController.text = saved;
-      final fixedPrefix = !raw.trim().startsWith('AQ.') && saved.startsWith('AQ.');
-      AppToast.success(
-        fixedPrefix
-            ? 'Đã tự thêm AQ. và lưu Gemini API key'
-            : 'Đã lưu Gemini API key',
-      );
+      AppToast.success('Đã lưu Groq API key');
     }
     setState(() {});
   }
@@ -131,7 +126,7 @@ class _MathSettingsPageState extends ConsumerState<MathSettingsPage> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Gemini API key',
+                        'Groq API key',
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w800,
                             ),
@@ -140,7 +135,7 @@ class _MathSettingsPageState extends ConsumerState<MathSettingsPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Dán API key từ Google AI Studio. Key được lưu an toàn trên thiết bị, không gửi lên server của app.',
+                    'Dán API key từ console.groq.com. Key được lưu trên thiết bị, không gửi lên server của app.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -150,7 +145,7 @@ class _MathSettingsPageState extends ConsumerState<MathSettingsPage> {
                     controller: _keyController,
                     obscureText: _obscureKey,
                     decoration: InputDecoration(
-                      hintText: 'AQ.… hoặc AIza…',
+                      hintText: 'gsk_…',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         onPressed: () =>

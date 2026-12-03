@@ -64,11 +64,10 @@ class AppSettingsStore {
     return value.trim();
   }
 
-  /// Accepts classic `AIza…` keys and newer AI Studio auth keys `AQ.…`.
+  /// Groq console keys start with `gsk_`.
   static bool looksLikeGeminiApiKey(String raw) {
     final key = sanitizeSecret(raw);
-    if (key.length < 20) return false;
-    return key.startsWith('AIza') || key.startsWith('AQ.');
+    return key.startsWith('gsk_') && key.length >= 30;
   }
 
   Future<String?> _readSecret(String key) async {

@@ -4,10 +4,10 @@ import 'package:eduself_study_app/core/config/app_config.dart';
 import 'package:eduself_study_app/core/error/result.dart';
 import 'package:http/http.dart' as http;
 
-/// Direct Google Gemini API client with multi-model failover.
+/// Groq OpenAI-compatible chat client with multi-model failover.
 ///
-/// Tries models in [models] order (accuracy-first). On rate-limit / quota /
-/// overload errors, automatically switches to the next model.
+/// Tries models in [models] order. On rate-limit / overload / missing model,
+/// automatically switches to the next model. Image prompts use the vision model.
 class GeminiClient {
   GeminiClient({
     http.Client? httpClient,
@@ -28,8 +28,8 @@ class GeminiClient {
   final double temperature;
   final int maxOutputTokens;
 
-  static const _base =
-      'https://generativelanguage.googleapis.com/v1beta/models';
+  static const _chatUrl =
+      'https://api.groq.com/openai/v1/chat/completions';
 
   /// Last model that successfully answered (useful for UI / debug).
   String? lastUsedModel;
@@ -46,75 +46,69 @@ class GeminiClient {
     final key = apiKey.trim();
     if (key.isEmpty) {
       return const FailureResult(
-        ValidationFailure('Chưa có Gemini API key. Vào Cài đặt để dán key.'),
+        ValidationFailure('Chưa có Groq API key. Vào Cài đặt để dán key.'),
       );
     }
 
-    final chain = (modelOverride == null || modelOverride.isEmpty)
+    final requested = (modelOverride == null || modelOverride.isEmpty)
         ? models
         : modelOverride;
+    final chain = image == null
+        ? requested
+        : <String>[
+            AppConfig.groqVisionModel,
+            for (final model in requested)
+              if (model != AppConfig.groqVisionModel) model,
+          ];
 
-    final userParts = <Map<String, Object?>>[
-      if (image != null)
-        {
-          'inline_data': {
-            'mime_type': image.mimeType,
-            'data': image.base64,
-          },
-        },
-      {
-        'text': userMessage.trim().isEmpty
-            ? (image != null
-                ? 'Em gửi ảnh bài tập Toán. Hãy đọc kỹ đề trên ảnh (OCR), nêu lại đề ngắn gọn, rồi hướng dẫn em giải từng bước (chưa đưa đáp án ngay trừ khi em yêu cầu).'
-                : '')
-            : userMessage.trim(),
-      },
-    ];
+    final userText = userMessage.trim().isEmpty
+        ? (image != null
+            ? 'Em gửi ảnh bài tập Toán. Hãy đọc kỹ đề trên ảnh, nêu lại đề ngắn gọn, rồi hướng dẫn em giải từng bước (chưa đưa đáp án ngay trừ khi em yêu cầu).'
+            : '')
+        : userMessage.trim();
 
-    final contents = <Map<String, Object?>>[
+    final userContent = image == null
+        ? userText
+        : <Map<String, Object?>>[
+            {'type': 'text', 'text': userText},
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url': 'data:${image.mimeType};base64,${image.base64}',
+              },
+            },
+          ];
+
+    final messages = <Map<String, Object?>>[
+      {'role': 'system', 'content': systemPrompt},
       for (final turn in history)
         if (turn.text.trim().isNotEmpty)
           {
-            'role': turn.role == GeminiRole.user ? 'user' : 'model',
-            'parts': [
-              {'text': turn.text.trim()},
-            ],
+            'role': turn.role == GeminiRole.user ? 'user' : 'assistant',
+            'content': turn.text.trim(),
           },
-      {
-        'role': 'user',
-        'parts': userParts,
-      },
+      {'role': 'user', 'content': userContent},
     ];
-
-    final body = jsonEncode({
-      'systemInstruction': {
-        'parts': [
-          {'text': systemPrompt},
-        ],
-      },
-      'contents': contents,
-      'generationConfig': {
-        'temperature': temperature,
-        'topP': 0.95,
-        'maxOutputTokens': maxOutputTokens,
-      },
-    });
 
     Failure? lastFailure;
     final tried = <String>[];
 
     for (final model in chain) {
       tried.add(model);
-      // Prefer header auth — more reliable than query key on some networks.
-      final uri = Uri.parse('$_base/$model:generateContent');
+      final body = jsonEncode({
+        'model': model,
+        'messages': messages,
+        'temperature': temperature,
+        'max_tokens': maxOutputTokens,
+      });
 
       try {
         final response = await _http
             .post(
-              uri,
+              Uri.parse(_chatUrl),
               headers: {
                 'Content-Type': 'application/json',
-                'x-goog-api-key': key,
+                'Authorization': 'Bearer $key',
               },
               body: body,
             )
@@ -126,9 +120,9 @@ class GeminiClient {
           return FailureResult(
             ApiFailure(
               detail == null || detail.isEmpty
-                  ? 'API key bị từ chối (HTTP ${response.statusCode}). '
-                      'Kiểm tra key còn hạn, đã bật Gemini API, và không bị giới hạn IP/ứng dụng.'
-                  : 'API key bị từ chối: $detail',
+                  ? 'Groq API key bị từ chối (HTTP ${response.statusCode}). '
+                      'Tạo key tại console.groq.com (bắt đầu bằng gsk_).'
+                  : 'Groq API key bị từ chối: $detail',
               statusCode: response.statusCode,
             ),
           );
@@ -146,7 +140,7 @@ class GeminiClient {
         if (response.statusCode < 200 || response.statusCode >= 300) {
           lastFailure = ApiFailure(
             _errorDetail(response.body) ??
-                'Gemini lỗi HTTP ${response.statusCode}. Thử lại sau.',
+                'Groq lỗi HTTP ${response.statusCode}. Thử lại sau.',
             statusCode: response.statusCode,
           );
           // Model missing / server errors: try next model in the chain.
@@ -170,7 +164,7 @@ class GeminiClient {
           continue;
         }
 
-        final text = _extractText(decoded);
+        final text = _extractGroqText(decoded);
         if (text == null || text.trim().isEmpty) {
           lastFailure = const AiFailure();
           continue;
@@ -179,7 +173,7 @@ class GeminiClient {
         lastUsedModel = model;
         return Success(text.trim());
       } on Object catch (e) {
-        lastFailure = NetworkFailure('Không kết nối được Gemini ($model): $e');
+        lastFailure = NetworkFailure('Không kết nối được Groq ($model): $e');
         // Network blip: try next model.
         continue;
       }
@@ -223,50 +217,29 @@ class GeminiClient {
   }
 
   bool _isBlockedOrEmpty(Map<String, dynamic> body) {
-    final candidates = body['candidates'];
-    if (candidates is! List || candidates.isEmpty) {
-      final feedback = body['promptFeedback'];
-      if (feedback is Map && feedback['blockReason'] != null) return true;
-      return true;
+    final choices = body['choices'];
+    if (choices is List && choices.isNotEmpty) {
+      final first = choices.first;
+      if (first is! Map) return true;
+      final finish = first['finish_reason']?.toString().toLowerCase();
+      if (finish == 'content_filter') return true;
+      return false;
     }
-    final first = candidates.first;
-    if (first is! Map) return true;
-    final finish = first['finishReason']?.toString().toUpperCase();
-    if (finish == 'SAFETY' || finish == 'RECITATION' || finish == 'OTHER') {
-      return true;
-    }
-    return false;
+    return true;
   }
 
-  String? _extractText(Map<String, dynamic> body) {
-    final candidates = body['candidates'];
-    if (candidates is! List || candidates.isEmpty) return null;
-    final first = candidates.first;
+  String? _extractGroqText(Map<String, dynamic> body) {
+    final choices = body['choices'];
+    if (choices is! List || choices.isEmpty) return null;
+    final first = choices.first;
     if (first is! Map) return null;
-    final content = first['content'];
-    if (content is! Map) return null;
-    final parts = content['parts'];
-    if (parts is! List) return null;
-    final buffer = StringBuffer();
-    for (final part in parts) {
-      if (part is! Map) continue;
-      // Skip Gemini "thinking" parts when present.
-      if (part['thought'] == true) continue;
-      final text = part['text'];
-      if (text is String && text.isNotEmpty) {
-        buffer.write(text);
-      }
-    }
-    final out = buffer.toString();
-    if (out.trim().isNotEmpty) return out;
-    // Fallback: some responses only expose text without thought flags.
-    final fallback = StringBuffer();
-    for (final part in parts) {
-      if (part is Map && part['text'] is String) {
-        fallback.write(part['text'] as String);
-      }
-    }
-    return fallback.toString();
+    final message = first['message'];
+    if (message is! Map) return null;
+    final content = message['content'];
+    if (content is String && content.trim().isNotEmpty) return content;
+    final reasoning = message['reasoning'];
+    if (reasoning is String && reasoning.trim().isNotEmpty) return reasoning;
+    return null;
   }
 
   String? _errorDetail(String body) {

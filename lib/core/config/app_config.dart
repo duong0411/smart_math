@@ -6,20 +6,21 @@ abstract final class AppConfig {
   static const appVersion = '2.1.0';
   static const appTagline =
       'Ứng dụng AI hỗ trợ học tập STEM và giám sát môn Toán';
-  static const storageMode = 'Local + Gemini API';
+  static const storageMode = 'Local + Groq API';
   static const aiGatewayTimeout = Duration(seconds: 45);
   static const _apiBaseUrlKey = 'API_BASE_URL';
   static const _apiAccessTokenKey = 'API_ACCESS_TOKEN';
   static const _geminiApiKeyKey = 'GEMINI_API_KEY';
 
-  /// Accuracy-aware chain: flash first (quota), then pro before lite.
-  /// Each model has separate quota; failover on rate-limit / overload / 404.
+  /// Groq chat models. Ảnh bài tập dùng model có vision (qwen) trước.
+  /// Failover khi hết hạn mức hoặc model lỗi.
   static const geminiModelChain = <String>[
-    'gemini-2.5-flash',
-    'gemini-2.5-pro',
-    'gemini-2.0-flash',
-    'gemini-2.5-flash-lite',
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    'qwen/qwen3.8-27b',
   ];
+
+  static const groqVisionModel = 'qwen/qwen3.8-27b';
 
   /// Default Cloudflare Workers API (legacy / optional).
   static const defaultApiBaseUrl = 'http://localhost:8787';

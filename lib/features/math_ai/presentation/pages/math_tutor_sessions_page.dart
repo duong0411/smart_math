@@ -14,7 +14,7 @@ class MathTutorSessionsPage extends ConsumerWidget {
     final hasKey =
         (ref.read(geminiApiKeyProvider).valueOrNull ?? '').trim().isNotEmpty;
     if (!hasKey) {
-      AppToast.error('Cần Gemini API key — vào Cài đặt để dán key.');
+      AppToast.error('Cần Groq API key — vào Cài đặt để dán key.');
       if (context.mounted) context.push('/settings');
       return;
     }

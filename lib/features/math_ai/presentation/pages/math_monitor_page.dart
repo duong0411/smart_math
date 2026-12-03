@@ -26,7 +26,7 @@ class _MathMonitorPageState extends ConsumerState<MathMonitorPage> {
     final hasKey =
         (ref.read(geminiApiKeyProvider).valueOrNull ?? '').trim().isNotEmpty;
     if (!hasKey) {
-      AppToast.error('Cần Gemini API key.');
+      AppToast.error('Cần Groq API key.');
       if (mounted) context.push('/settings');
       return;
     }

@@ -275,7 +275,7 @@ class MathHomePage extends ConsumerWidget {
                               const SizedBox(width: 10),
                               const Expanded(
                                 child: Text(
-                                  'Dán Gemini API key để kích hoạt hỏi đáp AI',
+                                  'Dán Groq API key để kích hoạt hỏi đáp AI',
                                   style: TextStyle(
                                     color: Color(0xFF92400E),
                                     fontSize: 13,
