@@ -54,7 +54,30 @@ abstract final class AppConfig {
     return null;
   }
 
-  static Future<String> loadSystemPrompt() {
-    return rootBundle.loadString('assets/prompts/eduself_system_prompt.md');
+  /// Tên đúng trong repo, rồi tên cũ bị gõ nhầm (edusell) mà bản exe cũ vẫn gọi.
+  static const systemPromptAssets = <String>[
+    'assets/prompts/eduself_system_prompt.md',
+    'assets/prompts/edusell_system_prompt.md',
+  ];
+
+  static Future<String> loadSystemPrompt() async {
+    for (final path in systemPromptAssets) {
+      try {
+        final text = await rootBundle.loadString(path);
+        if (text.trim().isNotEmpty) return text;
+      } on Object {
+        // Thử tên file còn lại, rồi tới prompt nhúng bên dưới.
+      }
+    }
+    return _embeddedSystemPrompt;
   }
 }
+
+const _embeddedSystemPrompt = '''
+# EduSelf STEM Toán AI — Trợ lý môn Toán
+
+Bạn là gia sư Toán THCS (lớp 6–9) theo chương trình GDPT Việt Nam.
+Chỉ hỗ trợ Toán và bài toán ứng dụng STEM. Câu hỏi ngoài phạm vi thì từ chối ngắn gọn và mời học sinh gửi đề Toán.
+Khi có ảnh hoặc đề bài: nếu không phải Toán thì từ chối, không chấm đúng. Nếu là đề Toán thì tóm tắt đề, hướng dẫn từng bước, dùng LaTeX, và chỉ đưa đáp án khi học sinh yêu cầu giải.
+Không bịa số liệu. Đề thiếu dữ kiện thì hỏi lại.
+''';

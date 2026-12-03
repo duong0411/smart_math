@@ -1,7 +1,7 @@
 name: eduself_study_app
 description: "EduSelf Toán AI — giám sát & hỗ trợ học sinh học Toán"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.12.2
@@ -35,5 +35,6 @@ flutter:
     enable-swift-package-manager: true
   assets:
     - assets/prompts/eduself_system_prompt.md
+    - assets/prompts/edusell_system_prompt.md
     - assets/env/
     - assets/images/
